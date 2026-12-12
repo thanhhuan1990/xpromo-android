@@ -148,7 +148,8 @@ class XPromoPickerTest {
         )
         val manifest = file("src/main/AndroidManifest.xml", "xpromo/src/main/AndroidManifest.xml").readText()
         val declared = Regex("""<package android:name="([^"]+)"""").findAll(manifest).map { it.groupValues[1] }.toSet()
-        val missing = feed.apps.map { it.id }.filter { it !in declared }
+        // App chỉ có iOS (android.enabled = false) không cần <package>.
+        val missing = feed.apps.filter { it.android?.enabled != false }.map { it.id }.filter { it !in declared }
         assertTrue("Thiếu <package> trong AndroidManifest.xml: $missing", missing.isEmpty())
         assertEquals(2, Regex(Regex.escape(XPromo.MEMBER_ACTION)).findAll(manifest).count())
     }
@@ -161,7 +162,20 @@ class XPromoPickerTest {
         assertEquals(parsed.apps.size, parsed.apps.map { it.id }.toSet().size)
         assertTrue("Mọi app phải khai báo languages", parsed.apps.all { it.languages.isNotEmpty() || it.id.endsWith("spin_the_wheel") })
         val r = XPromoPicker.rank(parsed, "com.huanhuynh.freshnest", listOf("household", "health", "daily"), "VN", isInstalled = { false }, lang = "vi")
-        assertTrue(r.none { it.id == "com.huanhuynh.freshnest" || !it.enabled })
+        assertTrue(r.none { it.id == "com.huanhuynh.freshnest" || !it.enabledOnAndroid })
         assertTrue(r.isNotEmpty())
+    }
+
+    /** `android.enabled` ghi đè `enabled`: app chỉ có iOS không hiện trên Android; app tắt chung nhưng bật riêng Android vẫn hiện. */
+    @Test
+    fun androidEnabled_overridesGlobalEnabled() {
+        val f = PromoFeed(apps = listOf(
+            PromoApp("both", "both", groups = listOf("games")),
+            PromoApp("iosOnly", "iosOnly", groups = listOf("games"), enabled = false, android = PromoPlatform(false)),
+            PromoApp("notYet", "notYet", groups = listOf("games"), android = PromoPlatform(false)),
+            PromoApp("androidOn", "androidOn", groups = listOf("games"), enabled = false, android = PromoPlatform(true)),
+        ))
+        val r = XPromoPicker.rank(f, "self", listOf("games"), "VN", isInstalled = { false }).map { it.id }
+        assertEquals(listOf("androidOn", "both"), r)
     }
 }

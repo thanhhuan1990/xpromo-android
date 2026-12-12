@@ -42,11 +42,20 @@ data class PromoApp(
      * Rỗng = phù hợp mọi ngôn ngữ.
      */
     val languages: List<String> = emptyList(),
+    /** Thông tin riêng cho Android (tuỳ chọn). `android.enabled` ghi đè `enabled` trên Android – app chỉ có iOS ghi `false`. */
+    val android: PromoPlatform? = null,
 ) {
+    /** Bật trên Android: `android.enabled` nếu có, ngược lại `enabled`. */
+    val enabledOnAndroid: Boolean get() = android?.enabled ?: enabled
+
     fun nameIn(lang: String): String = i18n[lang]?.name?.takeIf { it.isNotBlank() } ?: name
     fun taglineIn(lang: String): String = i18n[lang]?.tagline?.takeIf { it.isNotBlank() } ?: tagline
     fun supports(lang: String?): Boolean = lang == null || languages.isEmpty() || lang in languages
 }
+
+/** Phần riêng theo nền tảng trong feed (`android`). Trường `ios` do thư viện iOS/Flutter đọc, bản Android bỏ qua. */
+@Serializable
+data class PromoPlatform(val enabled: Boolean? = null)
 
 @Serializable
 data class PromoText(val name: String? = null, val tagline: String? = null)
@@ -139,7 +148,7 @@ object XPromoPicker {
             .map { it to isInstalled(it.id) }
             .filter { (app, installed) ->
                 if (installed) includeInstalled
-                else app.enabled && app.supports(lang) &&
+                else app.enabledOnAndroid && app.supports(lang) &&
                     (app.countries.isEmpty() || (c != null && c in app.countries.map(String::uppercase)))
             }
             .sortedWith(
