@@ -178,4 +178,17 @@ class XPromoPickerTest {
         val r = XPromoPicker.rank(f, "self", listOf("games"), "VN", isInstalled = { false }).map { it.id }
         assertEquals(listOf("androidOn", "both"), r)
     }
+
+    @Test
+    fun categories_presentOnly_hostFirst() {
+        val apps = listOf(
+            PromoApp("lich", "lich", groups = listOf("spiritual", "daily")),
+            PromoApp("covay", "covay", groups = listOf("games", "education")),
+            PromoApp("spin", "spin", groups = listOf("fun")),
+        )
+        assertEquals(listOf("games", "education", "spiritual", "utilities"), XPromoPicker.categoriesOf(apps, listOf("games")))
+        assertEquals(listOf("spiritual", "games", "education", "utilities"), XPromoPicker.categoriesOf(apps, listOf("spiritual")))
+        assertEquals(listOf("covay", "spin"), apps.filter { XPromoPicker.inCategory(it, "games") }.map { it.id })
+        assertEquals(3, apps.count { XPromoPicker.inCategory(it, XPromoPicker.ALL) })
+    }
 }

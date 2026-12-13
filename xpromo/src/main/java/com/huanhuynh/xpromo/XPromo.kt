@@ -252,6 +252,11 @@ class XPromo private constructor(private val context: Context, val config: XProm
         config.analytics("xpromo_list_view", mapOf("placement" to placement, "count" to apps.size, "source" to config.selfPackage))
     }
 
+    /** Carousel: tính lượt hiện cho các thẻ vừa lướt tới (không gửi analytics – sự kiện list_view gửi một lần khi mục hiện). */
+    fun onItemsSeen(apps: List<PromoApp>) {
+        apps.filterNot { isInstalled(it.id) }.forEach { countView(it.id) }
+    }
+
     /** User bấm ✕ trên thẻ → ẩn app đó `hideDays` ngày. */
     fun dismiss(app: PromoApp, placement: String) {
         prefs.edit()
