@@ -16,7 +16,31 @@ data class PromoFeed(
     val version: String = "",
     val developer: String = "",
     val apps: List<PromoApp> = emptyList(),
-)
+    /**
+     * Danh mục cho hàng chip của carousel (tuỳ chọn, theo thứ tự hiển thị). Thiếu/rỗng → [XPromoPicker.DEFAULT_CATEGORIES].
+     * Bản thư viện cũ bỏ qua trường này.
+     */
+    val categories: List<PromoCategory> = emptyList(),
+) {
+    /** Danh mục dùng cho chip: của feed nếu có, ngược lại bộ mặc định. */
+    val categoriesOrDefault: List<PromoCategory> get() = categories.ifEmpty { XPromoPicker.DEFAULT_CATEGORIES }
+}
+
+/**
+ * Một danh mục (chip lọc) trong feed: `{"id": "games", "name": "Giải trí", "icon": "puzzle", "groups": ["games", "fun"],
+ * "i18n": {"en": {"name": "Games"}}}`. App thuộc danh mục khi có ít nhất một nhóm trong [groups].
+ * [icon]: grid, puzzle, school, star, settings, heart (thiếu/lạ → star).
+ */
+@Serializable
+data class PromoCategory(
+    val id: String,
+    val name: String = "",
+    val groups: List<String> = emptyList(),
+    val icon: String? = null,
+    val i18n: Map<String, PromoText> = emptyMap(),
+) {
+    fun nameIn(lang: String): String = i18n[lang]?.name?.takeIf { it.isNotBlank() } ?: name.ifBlank { id }
+}
 
 @Serializable
 data class PromoApp(
@@ -80,24 +104,16 @@ data class XPromoTexts(
     val all: String = "Tất cả",
     /** Carousel: nhãn nhỏ trên thẻ app đã cài. */
     val installed: String = "Đã cài",
-    /** Carousel: tên chip theo mã danh mục ([XPromoPicker.CATEGORIES]). */
-    val categories: Map<String, String> = CATEGORY_VI,
 ) {
     companion object {
-        val CATEGORY_VI = mapOf(
-            "games" to "Giải trí", "education" to "Học tập", "spiritual" to "Tâm linh", "utilities" to "Tiện ích", "health" to "Sức khỏe",
-        )
         val VI = XPromoTexts("Ứng dụng khác của chúng tôi", "Ứng dụng cùng nhà phát triển", "Mở", "Cài", "Xem", "Ẩn gợi ý",
-            "Xem thêm %d ứng dụng", "Thu gọn", "Xem tất cả", "Tất cả", "Đã cài", CATEGORY_VI)
+            "Xem thêm %d ứng dụng", "Thu gọn", "Xem tất cả", "Tất cả", "Đã cài")
         val EN = XPromoTexts("More apps from us", "From the same developer", "Open", "Get", "View", "Hide",
-            "See %d more apps", "Show less", "See all", "All", "Installed",
-            mapOf("games" to "Games", "education" to "Learning", "spiritual" to "Astrology", "utilities" to "Utilities", "health" to "Health"))
+            "See %d more apps", "Show less", "See all", "All", "Installed")
         val ZH = XPromoTexts("我们的其他应用", "同一开发者的应用", "打开", "安装", "查看", "隐藏",
-            "查看另外 %d 个应用", "收起", "查看全部", "全部", "已安装",
-            mapOf("games" to "游戏", "education" to "学习", "spiritual" to "命理", "utilities" to "工具", "health" to "健康"))
+            "查看另外 %d 个应用", "收起", "查看全部", "全部", "已安装")
         val JA = XPromoTexts("ほかのアプリ", "同じ開発者のアプリ", "開く", "入手", "見る", "非表示",
-            "ほかのアプリをさらに %d 件見る", "閉じる", "すべて見る", "すべて", "インストール済み",
-            mapOf("games" to "ゲーム", "education" to "学習", "spiritual" to "占い", "utilities" to "ツール", "health" to "健康"))
+            "ほかのアプリをさらに %d 件見る", "閉じる", "すべて見る", "すべて", "インストール済み")
         fun of(lang: String): XPromoTexts = when (lang) { "en" -> EN; "zh" -> ZH; "ja" -> JA; else -> VI }
 
         /** Chọn ngôn ngữ: ngôn ngữ hiện tại nếu app hỗ trợ, ngược lại ngôn ngữ đầu tiên của app. */
@@ -179,23 +195,26 @@ object XPromoPicker {
     /** Mã chip "Tất cả". */
     const val ALL = "all"
 
-    /** Danh mục (chip lọc trên carousel) → các nhóm chủ đề thuộc danh mục. Một app có thể nằm ở nhiều danh mục. */
-    val CATEGORIES: List<Pair<String, Set<String>>> = listOf(
-        "games" to setOf("games", "fun"),
-        "education" to setOf("education"),
-        "spiritual" to setOf("spiritual"),
-        "utilities" to setOf("daily", "household", "finance"),
-        "health" to setOf("health"),
+    /** Danh mục mặc định khi feed chưa có `categories`. */
+    val DEFAULT_CATEGORIES: List<PromoCategory> = listOf(
+        PromoCategory("games", "Giải trí", listOf("games", "fun"), "puzzle", i18n("Games", "游戏", "ゲーム")),
+        PromoCategory("education", "Học tập", listOf("education"), "school", i18n("Learning", "学习", "学習")),
+        PromoCategory("spiritual", "Tâm linh", listOf("spiritual"), "star", i18n("Astrology", "命理", "占い")),
+        PromoCategory("utilities", "Tiện ích", listOf("daily", "household", "finance"), "settings", i18n("Utilities", "工具", "ツール")),
+        PromoCategory("health", "Sức khỏe", listOf("health"), "heart", i18n("Health", "健康", "健康")),
     )
 
-    fun inCategory(app: PromoApp, category: String): Boolean =
-        category == ALL || CATEGORIES.firstOrNull { it.first == category }?.second?.any { it in app.groups } == true
+    private fun i18n(en: String, zh: String, ja: String) =
+        mapOf("en" to PromoText(en), "zh" to PromoText(zh), "ja" to PromoText(ja))
 
-    /** Các danh mục có ít nhất một app trong [apps]; danh mục của app nguồn ([hostGroups]) lên đầu. */
-    fun categoriesOf(apps: List<PromoApp>, hostGroups: List<String>): List<String> =
-        CATEGORIES.filter { (_, gs) -> apps.any { a -> a.groups.any { it in gs } } }
-            .sortedByDescending { (_, gs) -> hostGroups.any { it in gs } }
-            .map { it.first }
+    /** App thuộc danh mục [category] (null = "Tất cả"). */
+    fun inCategory(app: PromoApp, category: PromoCategory?): Boolean =
+        category == null || category.groups.any { it in app.groups }
+
+    /** Các danh mục trong [defs] có ít nhất một app trong [apps], giữ thứ tự của feed; danh mục của app nguồn lên đầu. */
+    fun categoriesOf(apps: List<PromoApp>, hostGroups: List<String>, defs: List<PromoCategory> = DEFAULT_CATEGORIES): List<PromoCategory> =
+        defs.filter { c -> apps.any { a -> a.groups.any { it in c.groups } } }
+            .sortedByDescending { c -> hostGroups.any { it in c.groups } }
 
     /**
      * Chia danh sách đã xếp hạng thành 2 nhóm cho mục "Ứng dụng khác":

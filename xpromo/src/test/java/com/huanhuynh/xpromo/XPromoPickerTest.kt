@@ -186,9 +186,27 @@ class XPromoPickerTest {
             PromoApp("covay", "covay", groups = listOf("games", "education")),
             PromoApp("spin", "spin", groups = listOf("fun")),
         )
-        assertEquals(listOf("games", "education", "spiritual", "utilities"), XPromoPicker.categoriesOf(apps, listOf("games")))
-        assertEquals(listOf("spiritual", "games", "education", "utilities"), XPromoPicker.categoriesOf(apps, listOf("spiritual")))
-        assertEquals(listOf("covay", "spin"), apps.filter { XPromoPicker.inCategory(it, "games") }.map { it.id })
-        assertEquals(3, apps.count { XPromoPicker.inCategory(it, XPromoPicker.ALL) })
+        fun ids(host: String) = XPromoPicker.categoriesOf(apps, listOf(host)).map { it.id }
+        assertEquals(listOf("games", "education", "spiritual", "utilities"), ids("games"))
+        assertEquals(listOf("spiritual", "games", "education", "utilities"), ids("spiritual"))
+        val games = XPromoPicker.DEFAULT_CATEGORIES.first { it.id == "games" }
+        assertEquals(listOf("covay", "spin"), apps.filter { XPromoPicker.inCategory(it, games) }.map { it.id })
+        assertEquals(3, apps.count { XPromoPicker.inCategory(it, null) })
+    }
+
+    /** Danh mục lấy từ feed (thứ tự, tên dịch); feed không có `categories` → bộ mặc định. */
+    @Test
+    fun categories_fromFeed() {
+        val json = Json { ignoreUnknownKeys = true }
+        val f = json.decodeFromString(PromoFeed.serializer(), """
+            {"apps":[{"id":"a","name":"A","groups":["games"]},{"id":"b","name":"B","groups":["kids"]}],
+             "categories":[{"id":"kids","name":"Cho bé","groups":["kids"],"icon":"heart","i18n":{"en":{"name":"Kids"}}},
+                           {"id":"play","name":"Chơi","groups":["games"]}]}
+        """.trimIndent())
+        val cats = XPromoPicker.categoriesOf(f.apps, emptyList(), f.categoriesOrDefault)
+        assertEquals(listOf("kids", "play"), cats.map { it.id })
+        assertEquals("Kids", cats[0].nameIn("en"))
+        assertEquals("Chơi", cats[1].nameIn("en"))
+        assertEquals(XPromoPicker.DEFAULT_CATEGORIES, PromoFeed(apps = f.apps).categoriesOrDefault)
     }
 }

@@ -168,19 +168,20 @@ fun MoreAppsCarousel(
         if (ids != null) list else XPromoPicker.splitForList(list, hostGroups, max).let { (f, r) -> f + r }
     }
     if (all.isEmpty()) return
-    val cats = remember(all, ids, showCategories) {
-        if (ids != null || !showCategories) emptyList() else XPromoPicker.categoriesOf(all, hostGroups).takeIf { it.size >= 2 }.orEmpty()
+    val cats = remember(all, ids, showCategories, feed) {
+        if (ids != null || !showCategories) emptyList()
+        else XPromoPicker.categoriesOf(all, hostGroups, feed.categoriesOrDefault).takeIf { it.size >= 2 }.orEmpty()
     }
     var picked by rememberSaveable { mutableStateOf(XPromoPicker.ALL) }
     // Danh mục đã chọn không còn app (vd vừa cài hết) → quay về "Tất cả".
-    val category = if (picked in cats) picked else XPromoPicker.ALL
+    val category = cats.firstOrNull { it.id == picked } // null = "Tất cả"
     val apps = remember(all, category, max) { all.filter { XPromoPicker.inCategory(it, category) }.take(max) }
     var sheet by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val state = rememberLazyListState()
     val logged = remember { mutableSetOf<String>() }
     var listLogged by remember { mutableStateOf(false) }
-    LaunchedEffect(category) { state.scrollToItem(0) }
+    LaunchedEffect(category?.id) { state.scrollToItem(0) }
     // Lượt hiện: chỉ app lọt vào khung nhìn. Sự kiện xpromo_list_view gửi một lần.
     LaunchedEffect(apps.map { it.id }) {
         snapshotFlow { state.layoutInfo.visibleItemsInfo.map { it.key } }.collect { keys ->
@@ -228,8 +229,9 @@ fun MoreAppsCarousel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 12.dp),
                 ) {
-                    items(listOf(XPromoPicker.ALL) + cats, key = { it }) { key ->
-                        val selected = key == category
+                    items(listOf<PromoCategory?>(null) + cats, key = { it?.id ?: XPromoPicker.ALL }) { cat ->
+                        val key = cat?.id ?: XPromoPicker.ALL
+                        val selected = cat?.id == category?.id
                         Surface(
                             onClick = {
                                 if (!selected) {
@@ -243,12 +245,12 @@ fun MoreAppsCarousel(
                         ) {
                             Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    categoryIcon(key), contentDescription = null, modifier = Modifier.size(18.dp),
+                                    categoryIcon(cat?.icon ?: cat?.id ?: "grid"), contentDescription = null, modifier = Modifier.size(18.dp),
                                     tint = if (selected) MaterialTheme.colorScheme.onPrimary else muted,
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    if (key == XPromoPicker.ALL) texts.all else texts.categories[key] ?: key,
+                                    cat?.nameIn(lang) ?: texts.all,
                                     style = MaterialTheme.typography.labelLarge, maxLines = 1,
                                 )
                             }
@@ -332,13 +334,12 @@ fun MoreAppsCarousel(
 }
 
 /** Icon chip danh mục. Bộ icon lõi của Material thiếu vài hình nên vẽ bằng path (24×24). */
-private fun categoryIcon(key: String): ImageVector = when (key) {
-    XPromoPicker.ALL -> GridIcon
-    "games" -> PuzzleIcon
-    "education" -> SchoolIcon
-    "spiritual" -> Icons.Filled.Star
-    "utilities" -> Icons.Filled.Settings
-    "health" -> Icons.Filled.Favorite
+private fun categoryIcon(icon: String): ImageVector = when (icon) {
+    "grid", XPromoPicker.ALL -> GridIcon
+    "puzzle", "games" -> PuzzleIcon
+    "school", "education" -> SchoolIcon
+    "settings", "utilities" -> Icons.Filled.Settings
+    "heart", "health" -> Icons.Filled.Favorite
     else -> Icons.Filled.Star
 }
 
