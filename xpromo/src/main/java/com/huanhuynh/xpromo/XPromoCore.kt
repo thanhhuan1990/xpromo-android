@@ -39,7 +39,7 @@ data class PromoCategory(
     val icon: String? = null,
     val i18n: Map<String, PromoText> = emptyMap(),
 ) {
-    fun nameIn(lang: String): String = i18n[lang]?.name?.takeIf { it.isNotBlank() } ?: name.ifBlank { id }
+    fun nameIn(lang: String): String = localized(i18n, lang) { it.name } ?: name.ifBlank { id }
 }
 
 @Serializable
@@ -72,14 +72,20 @@ data class PromoApp(
     /** Bật trên Android: `android.enabled` nếu có, ngược lại `enabled`. */
     val enabledOnAndroid: Boolean get() = android?.enabled ?: enabled
 
-    fun nameIn(lang: String): String = i18n[lang]?.name?.takeIf { it.isNotBlank() } ?: name
-    fun taglineIn(lang: String): String = i18n[lang]?.tagline?.takeIf { it.isNotBlank() } ?: tagline
+    /** Tên theo [lang]; thiếu bản dịch thì ngôn ngữ khác tiếng Việt dùng bản tiếng Anh, cuối cùng là `name` (tiếng Việt). */
+    fun nameIn(lang: String): String = localized(i18n, lang) { it.name } ?: name
+    fun taglineIn(lang: String): String = localized(i18n, lang) { it.tagline } ?: tagline
     fun supports(lang: String?): Boolean = lang == null || languages.isEmpty() || lang in languages
 }
 
 /** Phần riêng theo nền tảng trong feed (`android`). Trường `ios` do thư viện iOS/Flutter đọc, bản Android bỏ qua. */
 @Serializable
 data class PromoPlatform(val enabled: Boolean? = null)
+
+/** Bản dịch của [lang]; thiếu thì (với ngôn ngữ khác tiếng Việt) bản tiếng Anh; vẫn thiếu → null (dùng tiếng Việt). */
+internal fun localized(i18n: Map<String, PromoText>, lang: String, pick: (PromoText) -> String?): String? =
+    i18n[lang]?.let(pick)?.takeIf { it.isNotBlank() }
+        ?: if (lang != "vi") i18n["en"]?.let(pick)?.takeIf { it.isNotBlank() } else null
 
 @Serializable
 data class PromoText(val name: String? = null, val tagline: String? = null)
@@ -114,7 +120,8 @@ data class XPromoTexts(
             "查看另外 %d 个应用", "收起", "查看全部", "全部", "已安装")
         val JA = XPromoTexts("ほかのアプリ", "同じ開発者のアプリ", "開く", "入手", "見る", "非表示",
             "ほかのアプリをさらに %d 件見る", "閉じる", "すべて見る", "すべて", "インストール済み")
-        fun of(lang: String): XPromoTexts = when (lang) { "en" -> EN; "zh" -> ZH; "ja" -> JA; else -> VI }
+        /** Chữ cố định theo ngôn ngữ; ngôn ngữ chưa có bản dịch (fr, th…) dùng tiếng Anh. */
+        fun of(lang: String): XPromoTexts = when (lang) { "vi" -> VI; "zh" -> ZH; "ja" -> JA; else -> EN }
 
         /** Chọn ngôn ngữ: ngôn ngữ hiện tại nếu app hỗ trợ, ngược lại ngôn ngữ đầu tiên của app. */
         fun pickLang(current: String, supported: List<String>): String =

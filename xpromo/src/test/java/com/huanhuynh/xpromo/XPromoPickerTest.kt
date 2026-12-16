@@ -209,4 +209,16 @@ class XPromoPickerTest {
         assertEquals("Chơi", cats[1].nameIn("en"))
         assertEquals(XPromoPicker.DEFAULT_CATEGORIES, PromoFeed(apps = f.apps).categoriesOrDefault)
     }
+
+    /** Ngôn ngữ chưa có bản dịch: tên/mô tả và chữ cố định dùng tiếng Anh; tiếng Việt vẫn dùng bản gốc. */
+    @Test
+    fun localization_fallsBackToEnglish() {
+        val app = PromoApp("a", "Vòng Quay", tagline = "Quay", i18n = mapOf("en" to PromoText("Wheel", "Spin"), "zh" to PromoText("转盘")))
+        assertEquals("Wheel", app.nameIn("fr"))
+        assertEquals("转盘", app.nameIn("zh"))
+        assertEquals("Spin", app.taglineIn("zh"))
+        assertEquals("Vòng Quay", app.nameIn("vi"))
+        assertEquals(XPromoTexts.EN, XPromoTexts.of("fr"))
+        assertEquals(XPromoTexts.VI, XPromoTexts.of("vi"))
+    }
 }
